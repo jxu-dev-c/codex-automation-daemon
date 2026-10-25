@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key><string>com.jasonxu.cad</string>
+  <key>CFBundleName</key><string>CadDaemon</string>
+  <key>CFBundleDisplayName</key><string>cad (Codex Automation Daemon)</string>
+  <key>CFBundleExecutable</key><string>CadDaemon</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>1.0</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>LSMinimumSystemVersion</key><string>13.0</string>
+  <key>LSUIElement</key><true/>
+  <key>LSBackgroundOnly</key><true/>
+  <key>NSAppleEventsUsageDescription</key><string>Codex automations run by cad control apps such as Messages, for example to text you a daily brief.</string>
+  <key>NSCalendarsUsageDescription</key><string>Codex automations run by cad read your calendar.</string>
+  <key>NSRemindersUsageDescription</key><string>Codex automations run by cad read your reminders.</string>
+  <key>NSContactsUsageDescription</key><string>Codex automations run by cad look up contacts.</string>
+</dict>
+</plist>

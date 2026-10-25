@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -23,6 +24,7 @@ import (
 	"github.com/jasonxu/codex-automation-daemon/internal/db"
 	"github.com/jasonxu/codex-automation-daemon/internal/notify"
 	"github.com/jasonxu/codex-automation-daemon/internal/paths"
+	"github.com/jasonxu/codex-automation-daemon/internal/shellenv"
 )
 
 // Triggers, mirroring the Codex app's turn triggers.
@@ -36,6 +38,31 @@ type Runner struct {
 	DB      *db.DB
 	CadPath string // absolute path of the cad binary, used for the MCP server
 	Log     *slog.Logger
+	// ShellEnv re-reads the user's login shell (~/.zprofile, ~/.zshrc) before
+	// every run so newly exported variables apply without restarting.
+	ShellEnv bool
+
+	envMu   sync.Mutex
+	lastEnv []string // last successful capture, used if a capture fails
+}
+
+// runEnv returns the environment for a codex process.
+func (r *Runner) runEnv() []string {
+	env := os.Environ()
+	if !r.ShellEnv {
+		return env
+	}
+	r.envMu.Lock()
+	defer r.envMu.Unlock()
+	shell, err := shellenv.Capture(20 * time.Second)
+	if err != nil {
+		r.Log.Warn("could not load login-shell environment; using last known", "err", err)
+		shell = r.lastEnv
+	} else {
+		r.lastEnv = shell
+	}
+	// Login-shell variables win over launchd's minimal environment.
+	return shellenv.Merge(env, shell...)
 }
 
 // Run executes one firing of a (cron runs once per target, heartbeats once).
@@ -246,7 +273,7 @@ func (r *Runner) exec(ctx context.Context, run *db.Run, args []string, stdin, di
 	cmd.Dir = dir
 	cmd.Stdin = strings.NewReader(stdin)
 	cmd.Stderr = stderr
-	cmd.Env = append(os.Environ(), "CAD_RUN_ID="+run.ID, "CAD_AUTOMATION_ID="+run.AutomationID)
+	cmd.Env = shellenv.Merge(r.runEnv(), "CAD_RUN_ID="+run.ID, "CAD_AUTOMATION_ID="+run.AutomationID)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {

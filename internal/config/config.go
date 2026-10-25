@@ -28,6 +28,9 @@ type Config struct {
 	Caffeinate bool `toml:"caffeinate"`
 	// Notify posts macOS notifications for run results.
 	Notify bool `toml:"notify"`
+	// ShellEnv loads the login shell environment (~/.zprofile, ~/.zshrc) before
+	// each run, since launchd agents don't inherit it.
+	ShellEnv bool `toml:"shell_env"`
 	// ExtraArgs are appended to every codex exec invocation.
 	ExtraArgs []string `toml:"extra_args"`
 }
@@ -40,6 +43,7 @@ func Default() Config {
 		KeepRuns:        50,
 		Caffeinate:      true,
 		Notify:          true,
+		ShellEnv:        true,
 	}
 }
 

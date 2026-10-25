@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"text/template"
+	"time"
 
 	"github.com/jasonxu/codex-automation-daemon/internal/paths"
 )
@@ -29,6 +30,9 @@ var plistTmpl = template.Must(template.New("plist").Funcs(template.FuncMap{"x": 
   <key>Label</key><string>{{x .Label}}</string>
   <key>ProgramArguments</key>
   <array>
+{{- if .Launcher}}
+    <string>{{x .Launcher}}</string>
+{{- end}}
     <string>{{x .Binary}}</string>
     <string>daemon</string>
   </array>
@@ -80,12 +84,24 @@ func LoginPath() string {
 	return os.Getenv("PATH")
 }
 
+// LauncherPath returns the CadDaemon.app launcher executable if it is installed.
+// launchd starts it so macOS privacy grants attach to a stable app identity
+// (com.jasonxu.cad) instead of the frequently rebuilt cad binary.
+func LauncherPath() string {
+	home, _ := os.UserHomeDir()
+	p := filepath.Join(home, "Applications", "CadDaemon.app", "Contents", "MacOS", "CadDaemon")
+	if fi, err := os.Stat(p); err == nil && fi.Mode()&0o111 != 0 {
+		return p
+	}
+	return ""
+}
+
 // Render returns the plist for the given cad binary.
 func Render(binary string, env map[string]string) ([]byte, error) {
 	home, _ := os.UserHomeDir()
 	var b bytes.Buffer
 	err := plistTmpl.Execute(&b, map[string]any{
-		"Label": Label, "Binary": binary, "Home": home,
+		"Label": Label, "Binary": binary, "Home": home, "Launcher": LauncherPath(),
 		"Log": filepath.Join(paths.Logs(), "daemon.log"), "Env": env,
 	})
 	return b.Bytes(), err
@@ -107,10 +123,18 @@ func Install(binary string, env map[string]string) error {
 	if err := os.WriteFile(PlistPath(), b, 0o644); err != nil {
 		return err
 	}
-	if out, err := exec.Command("launchctl", "bootstrap", domain(), PlistPath()).CombinedOutput(); err != nil {
-		return fmt.Errorf("launchctl bootstrap: %v: %s", err, out)
+	// bootout is asynchronous; bootstrap fails with an I/O error until the old
+	// instance is gone, so retry briefly.
+	var lastErr error
+	for i := 0; i < 20; i++ {
+		out, err := exec.Command("launchctl", "bootstrap", domain(), PlistPath()).CombinedOutput()
+		if err == nil {
+			return nil
+		}
+		lastErr = fmt.Errorf("launchctl bootstrap: %v: %s", err, strings.TrimSpace(string(out)))
+		time.Sleep(500 * time.Millisecond)
 	}
-	return nil
+	return lastErr
 }
 
 // Uninstall boots the agent out; removePlist also deletes the plist.

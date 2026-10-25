@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"runtime/debug"
 	"syscall"
+	"time"
 
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
@@ -22,6 +23,7 @@ import (
 	"github.com/jasonxu/codex-automation-daemon/internal/mcp"
 	"github.com/jasonxu/codex-automation-daemon/internal/paths"
 	"github.com/jasonxu/codex-automation-daemon/internal/runner"
+	"github.com/jasonxu/codex-automation-daemon/internal/shellenv"
 	"github.com/jasonxu/codex-automation-daemon/internal/tui"
 )
 
@@ -141,7 +143,14 @@ func daemonCmd() *cobra.Command {
 			} else {
 				log.Info("starting", "version", version, "codex", codex, "home", paths.Home())
 			}
-			dm := daemon.New(cfg, automation.DefaultStore(), d, newRunner(cfg, d, log), log)
+			r := newRunner(cfg, d, log)
+			r.ShellEnv = cfg.ShellEnv
+			if env, err := shellenv.Capture(20 * time.Second); err != nil {
+				log.Warn("could not load login-shell environment", "err", err)
+			} else {
+				log.Info("login-shell environment is loaded before each run", "vars", len(env))
+			}
+			dm := daemon.New(cfg, automation.DefaultStore(), d, r, log)
 
 			ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 			defer stop()

@@ -16,7 +16,19 @@ cad doctor
 cad                   # TUI
 ```
 
-`cad install` writes `~/Library/LaunchAgents/com.jasonxu.cad.plist`, which uses `RunAtLoad`, `KeepAlive` and `ProcessType=Adaptive`. It captures your login-shell `PATH`, because `codex` is an nvm shim. Logs go to `~/.cad/logs/daemon.log`.
+`cad install` writes `~/Library/LaunchAgents/com.jasonxu.cad.plist`, which uses `RunAtLoad`, `KeepAlive` and `ProcessType=Adaptive`. Logs go to `~/.cad/logs/daemon.log`.
+
+### macOS permissions
+
+`make install` also installs `~/Applications/CadDaemon.app`, a tiny launcher app with the stable bundle ID `com.jasonxu.cad`. launchd starts it, and it runs `cad daemon` as its child. macOS attributes privacy permissions to the launcher, and every run inherits them:
+- **Full Disk Access:** add CadDaemon in System Settings → Privacy & Security → Full Disk Access. This is needed for `imsg` and the Messages database.
+- **Automation:** click **OK** on the "CadDaemon wants to control Messages" pop-up.
+
+You grant these once. `make install` replaces the launcher only when it changes, so rebuilding `cad` doesn't reset them. To reset just this app: `tccutil reset All com.jasonxu.cad`.
+
+### Shell environment
+
+launchd agents don't see variables exported in your shell. Before **every run**, cad loads your login shell (`zsh -lic`, which reads `~/.zprofile` and `~/.zshrc`) and passes that environment to `codex`. A new `export` in `~/.zshrc` (API keys, PATs) applies on the next run, with no restart needed. Secrets stay in memory and are never written to the plist. Set `shell_env = false` in `~/.cad/config.toml` to turn this off.
 
 ## How it mirrors the Codex app
 
@@ -74,7 +86,7 @@ Tabs: `1` Automations, `2` Inbox, `3` Runs (`tab` to switch).
 ~/.cad/automations/<id>/automation.toml, memory.md   definitions (Codex schema v1)
 ~/.cad/cad.db                                         schedule state + run history (SQLite, WAL)
 ~/.cad/runs/<id>/<ts>/                                prompt.md, command.json, events.jsonl, last-message.md, stderr.log
-~/.cad/config.toml                                    codex_path, max_concurrency, run_timeout, projectless_root, keep_runs, caffeinate, notify, extra_args
+~/.cad/config.toml                                    codex_path, max_concurrency, run_timeout, projectless_root, keep_runs, caffeinate, notify, shell_env, extra_args
 ~/.cad/backups/<ts>/                                  snapshot taken by migrate
 ```
 

@@ -55,6 +55,11 @@ func installCmd() *cobra.Command {
 			}
 			fmt.Printf("Installed %s\n  binary: %s\n  codex:  %s\n  logs:   %s\n",
 				launchd.PlistPath(), bin, cfg.CodexPath, filepath.Join(paths.Logs(), "daemon.log"))
+			if l := launchd.LauncherPath(); l != "" {
+				fmt.Printf("  launcher: %s (grant Full Disk Access / Automation to \"CadDaemon\")\n", l)
+			} else {
+				fmt.Println("  launcher: none (run `make install` to add CadDaemon.app for stable macOS permissions)")
+			}
 			for i := 0; i < 20; i++ {
 				if api.New().Running() {
 					fmt.Println("Daemon is running.")
